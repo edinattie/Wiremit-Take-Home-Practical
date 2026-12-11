@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiremit Transfers</title>
+<style>
+  :root {
+    --navy: #0a1f44;
+    --navy-2: #14315f;
+    --green: #3dae49;
+    --green-dark: #2f8f3a;
+    --bg: #f3f6fb;
+    --card: #ffffff;
+    --text: #12233f;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --danger: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+  }
+  header { background: var(--navy); color: #fff; border-bottom: 4px solid var(--green); }
+  .bar { max-width: 1180px; margin: 0 auto; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .logo { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--green); }
+  .tag { color: #b9c6de; font-size: 0.9rem; }
+  main { max-width: 1180px; margin: 24px auto; padding: 0 20px 40px; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: 14px; padding: 22px; box-shadow: 0 1px 3px rgba(10,31,68,.08), 0 8px 24px rgba(10,31,68,.05); }
+  h2 { margin: 0 0 16px; font-size: 1.1rem; color: var(--navy); }
+  label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--navy-2); margin: 14px 0 6px; }
+  select, input {
+    width: 100%; padding: 11px 12px; font: inherit; color: var(--text);
+    border: 1.5px solid var(--line); border-radius: 10px; background: #fff;
+  }
+  select:focus, input:focus, button:focus-visible { outline: 3px solid rgba(61,174,73,.35); border-color: var(--green); }
+  .amount-wrap { position: relative; }
+  .amount-wrap span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; }
+  .amount-wrap input { padding-left: 54px; }
+  .hint { color: var(--muted); font-size: 0.78rem; margin-top: 6px; }
+  .summary { margin-top: 18px; background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+  .summary div { display: flex; justify-content: space-between; padding: 3px 0; font-size: 0.92rem; }
+  .summary .total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-weight: 700; color: var(--navy); font-size: 1rem; }
+  .btn { display: inline-block; border: 0; border-radius: 10px; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn-primary { width: 100%; margin-top: 18px; background: var(--green); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--green-dark); }
+  .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-small { padding: 6px 12px; font-size: 0.8rem; background: #fff; color: var(--danger); border: 1.5px solid var(--danger); }
+  .btn-small:hover { background: var(--danger); color: #fff; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .head h2 { margin: 0; }
+  .head select { width: auto; min-width: 160px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th { text-align: left; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; padding: 8px; border-bottom: 2px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.flash td { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: rgba(61,174,73,.25); } to { background: transparent; } }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: .03em; }
+  .PENDING { background: #fff4d6; color: #8a5a00; }
+  .PAID { background: #dcf3df; color: #1d6b27; }
+  .FAILED { background: #fde0dc; color: #a12b1d; }
+  .CANCELLED { background: #e5e9f0; color: #4a5568; }
+  .empty { text-align: center; color: var(--muted); padding: 36px 10px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: var(--navy); color: #fff; padding: 12px 18px; border-radius: 10px; border-left: 5px solid var(--green);
+    opacity: 0; pointer-events: none; transition: .25s; max-width: 90vw; font-size: 0.92rem;
+  }
+  #toast.error { border-left-color: var(--danger); }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .hidden { display: none !important; }
+  .who { display: flex; align-items: center; gap: 14px; font-size: 0.9rem; color: #b9c6de; }
+  .who strong { color: #fff; }
+  .btn-ghost { padding: 7px 14px; font-size: 0.82rem; background: transparent; color: #fff; border: 1.5px solid #4b6290; }
+  .btn-ghost:hover { border-color: var(--green); color: var(--green); }
+  #login-view { max-width: 400px; margin: 56px auto; padding: 0 20px; }
+  #login-view h2 { font-size: 1.3rem; }
+  #login-view p { color: var(--muted); margin: 0 0 4px; font-size: 0.92rem; }
+  #login-error { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; margin-top: 12px; }
+  .sending-as { background: var(--bg); border-radius: 10px; padding: 10px 12px; font-weight: 600; color: var(--navy); }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">wire<span>mit</span></div>
+    <div class="who hidden" id="who">
+      <span>Signed in as <strong id="who-name"></strong></span>
+      <button class="btn btn-ghost" id="logout">Sign out</button>
+    </div>
+    <div class="tag" id="tag">Transfers service</div>
+  </div>
+</header>
+
+<div id="login-view">
+  <form class="card" id="login-form" novalidate>
+    <h2>Sign in</h2>
+    <p>Use your Wiremit account to send and view transfers.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <div id="login-error" role="alert"></div>
+    <button class="btn btn-primary" id="login-btn" type="submit" style="margin-top: 8px">Sign in</button>
+  </form>
+</div>
+
+<main id="app-view" class="hidden">
+  <section class="card" aria-labelledby="send-title">
+    <h2 id="send-title">Send money</h2>
+    <label>From</label>
+    <div class="sending-as" id="sending-as"></div>
+
+    <label for="recipient">Recipient</label>
+    <select id="recipient"></select>
+
+    <label for="amount">Amount</label>
+    <div class="amount-wrap">
+      <span>USD</span>
+      <input id="amount" inputmode="decimal" placeholder="10.00 to 1,000.00" autocomplete="off">
+    </div>
+    <div class="hint">Fee is 3% of the amount, minimum USD 2.00.</div>
+
+    <div class="summary" aria-live="polite">
+      <div><span>Amount</span><span id="s-amount">0.00</span></div>
+      <div><span>Fee</span><span id="s-fee">0.00</span></div>
+      <div class="total"><span>You pay</span><span id="s-total">0.00</span></div>
+    </div>
+    <div class="hint" id="amount-error" style="color: var(--danger)"></div>
+
+    <button class="btn btn-primary" id="send" disabled>Send transfer</button>
+  </section>
+
+  <section class="card" aria-labelledby="list-title">
+    <div class="head">
+      <h2 id="list-title">Your transfers</h2>
+      <select id="status" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option>PENDING</option>
+        <option>PAID</option>
+        <option>FAILED</option>
+        <option>CANCELLED</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Recipient</th><th class="num">Amount</th><th class="num">Fee</th>
+            <th class="num">Total</th><th>Status</th><th>Created</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TOKEN_KEY = "wiremit_token";
+let me = null;
+let recipientNames = {};
+let flashId = null;
+
+class AuthError extends Error {}
+
+async function api(path, options = {}, { auth = true } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  if (auth && token) headers["Authorization"] = "Bearer " + token;
+  const res = await fetch(path, { ...options, headers });
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* no body */ }
+  if (!res.ok) {
+    let msg = "Something went wrong";
+    if (body && body.details && body.details.length) msg = body.details.map((d) => d.message).join(". ");
+    else if (body && body.error) msg = body.error;
+    if (res.status === 401 && auth) throw new AuthError(msg);
+    throw new Error(msg);
+  }
+  return body;
+}
+
+function toast(message, isError = false) {
+  const t = $("toast");
+  t.textContent = message;
+  t.className = "show" + (isError ? " error" : "");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.className = ""), 3500);
+}
+
+function handleError(e) {
+  if (e instanceof AuthError) { showLogin(); toast("Your session ended. Please sign in again.", true); }
+  else toast(e.message, true);
+}
+
+// views
+function showLogin() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  me = null;
+  $("app-view").classList.add("hidden");
+  $("who").classList.add("hidden");
+  $("tag").classList.remove("hidden");
+  $("login-view").classList.remove("hidden");
+  $("password").value = "";
+  $("email").focus();
+}
+
+async function showApp() {
+  me = await api("/me");
+  $("login-view").classList.add("hidden");
+  $("tag").classList.add("hidden");
+  $("who").classList.remove("hidden");
+  $("app-view").classList.remove("hidden");
+  $("who-name").textContent = me.fullName;
+  $("sending-as").textContent = me.fullName;
+  await loadRecipients();
+}
+
+// login
+$("login-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("login-error").textContent = "";
+  $("login-btn").disabled = true;
+  try {
+    const res = await api("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: $("email").value, password: $("password").value }),
+    }, { auth: false });
+    sessionStorage.setItem(TOKEN_KEY, res.accessToken);
+    $("password").value = "";
+    await showApp();
+  } catch (e) {
+    $("login-error").textContent = e.message;
+  }
+  $("login-btn").disabled = false;
+});
+$("logout").addEventListener("click", showLogin);
+
+// money preview
+function parseCents(text) {
+  const clean = text.trim().replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  const [whole, frac = ""] = clean.split(".");
+  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+}
+const fmt = (cents) => (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const feeCents = (cents) => Math.max(200, Math.floor((cents * 3 + 50) / 100)); // 3%, half up, min 2.00
+
+function updateSummary() {
+  const raw = $("amount").value;
+  const cents = parseCents(raw);
+  const err = $("amount-error");
+  let valid = false;
+  err.textContent = "";
+  if (cents === null) {
+    if (raw.trim() !== "") err.textContent = "Enter a number with at most 2 decimal places.";
+    $("s-amount").textContent = $("s-fee").textContent = $("s-total").textContent = "0.00";
+  } else {
+    const fee = feeCents(cents);
+    $("s-amount").textContent = fmt(cents);
+    $("s-fee").textContent = fmt(fee);
+    $("s-total").textContent = fmt(cents + fee);
+    if (cents < 1000 || cents > 100000) err.textContent = "Amount must be between 10 and 1,000.";
+    else valid = true;
+  }
+  $("send").disabled = !(valid && $("recipient").value);
+}
+
+// data
+async function loadRecipients() {
+  const recipients = await api(`/customers/${me.id}/recipients`);
+  recipientNames = {};
+  $("recipient").innerHTML = "";
+  for (const r of recipients) {
+    recipientNames[r.id] = r.fullName;
+    const o = document.createElement("option");
+    o.value = r.id;
+    o.textContent = `${r.fullName} (${r.country})`;
+    $("recipient").appendChild(o);
+  }
+  if (!recipients.length) {
+    const o = document.createElement("option");
+    o.value = "";
+    o.textContent = "No saved recipients";
+    $("recipient").appendChild(o);
+  }
+  updateSummary();
+  await loadTransfers();
+}
+
+async function loadTransfers() {
+  const status = $("status").value;
+  const items = await api(`/customers/${me.id}/transfers${status ? "?status=" + status : ""}`);
+  const body = $("rows");
+  body.innerHTML = "";
+  if (!items.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 8;
+    td.className = "empty";
+    td.textContent = "No transfers to show.";
+    tr.appendChild(td);
+    body.appendChild(tr);
+    return;
+  }
+  for (const t of items) {
+    const tr = document.createElement("tr");
+    if (t.id === flashId) tr.className = "flash";
+    const cells = [
+      ["#" + t.id, ""],
+      [recipientNames[t.recipientId] || "Recipient " + t.recipientId, ""],
+      [t.amount, "num"],
+      [t.fee, "num"],
+      [t.total, "num"],
+    ];
+    for (const [text, cls] of cells) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (cls) td.className = cls;
+      tr.appendChild(td);
+    }
+    const st = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "badge " + t.status;
+    badge.textContent = t.status;
+    st.appendChild(badge);
+    tr.appendChild(st);
+
+    const when = document.createElement("td");
+    when.textContent = new Date(t.createdAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    tr.appendChild(when);
+
+    const action = document.createElement("td");
+    if (t.status === "PENDING") {
+      const b = document.createElement("button");
+      b.className = "btn btn-small";
+      b.textContent = "Cancel";
+      b.addEventListener("click", () => cancelTransfer(t.id));
+      action.appendChild(b);
+    }
+    tr.appendChild(action);
+    body.appendChild(tr);
+  }
+  flashId = null;
+}
+
+async function sendTransfer() {
+  $("send").disabled = true;
+  try {
+    const t = await api("/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        customerId: me.id,
+        recipientId: Number($("recipient").value),
+        amount: $("amount").value.trim().replace(/,/g, ""),
+      }),
+    });
+    flashId = t.id;
+    toast(`Transfer #${t.id} created. Total USD ${t.total}`);
+    $("amount").value = "";
+    $("status").value = "";
+    await loadTransfers();
+  } catch (e) {
+    handleError(e);
+  }
+  updateSummary();
+}
+
+async function cancelTransfer(id) {
+  if (!confirm(`Cancel transfer #${id}?`)) return;
+  try {
+    await api(`/transfers/${id}/cancel`, { method: "PATCH" });
+    toast(`Transfer #${id} cancelled`);
+    await loadTransfers();
+  } catch (e) {
+    handleError(e);
+  }
+}
+
+$("recipient").addEventListener("change", updateSummary);
+$("amount").addEventListener("input", updateSummary);
+$("status").addEventListener("change", () => loadTransfers().catch(handleError));
+$("send").addEventListener("click", sendTransfer);
+$("amount").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("send").disabled) sendTransfer(); });
+
+// Resume a session after a page refresh, otherwise show the sign-in form.
+if (sessionStorage.getItem(TOKEN_KEY)) showApp().catch(() => showLogin());
+else showLogin();
+</script>
+</body>
+</html>
